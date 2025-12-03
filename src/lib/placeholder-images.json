@@ -1,3 +1,22 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "plush-bear",
+      "description": "A cuddly plush teddy bear, handmade with love.",
+      "imageUrl": "https://images.unsplash.com/photo-1556012018-50c5c0da73bf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHx0ZWRkeSUyMGJlYXJ8ZW58MHx8fHwxNzY0NzAwNTk4fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "teddy bear"
+    },
+    {
+      "id": "cozy-blanket",
+      "description": "A warm and soft handmade blanket, perfect for chilly evenings.",
+      "imageUrl": "https://images.unsplash.com/photo-1602891867080-1d56348202a3?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxjb3p5JTIwYmxhbmtldHxlbnwwfHx8fDE3NjQ3ODI1MTl8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "cozy blanket"
+    },
+    {
+      "id": "crochet-pillow",
+      "description": "A decorative crochet pillow to add a touch of handmade charm to your home.",
+      "imageUrl": "https://images.unsplash.com/photo-1761206887095-e57f9ae4a06f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjcm9jaGV0JTIwcGlsbG93fGVufDB8fHx8MTc2NDc4MjUxOXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "crochet pillow"
+    }
+  ]
 }
