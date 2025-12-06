@@ -39,6 +39,8 @@ const formSchema = z.object({
   name: z.string().min(3, { message: "Nazwa musi mieć co najmniej 3 znaki." }),
   description: z.string().min(10, { message: "Opis musi mieć co najmniej 10 znaków." }),
   colors: z.string().min(3, { message: "Podaj co najmniej jeden kolor." }),
+  imageUrl: z.string().url({ message: "Podaj prawidłowy adres URL obrazka." }),
+  imageHint: z.string().optional(),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -51,6 +53,8 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
       name: item.name,
       description: item.description,
       colors: item.colors.join(', '),
+      imageUrl: item.imageUrl,
+      imageHint: item.imageHint,
     },
   });
 
@@ -60,6 +64,8 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
             name: item.name,
             description: item.description,
             colors: item.colors.join(', '),
+            imageUrl: item.imageUrl,
+            imageHint: item.imageHint,
         });
     }
   }, [item, form]);
@@ -70,6 +76,11 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
     formData.append('name', data.name);
     formData.append('description', data.description);
     formData.append('colors', data.colors);
+    formData.append('imageUrl', data.imageUrl);
+    if (data.imageHint) {
+        formData.append('imageHint', data.imageHint);
+    }
+
 
     const result = await editItem(formData);
     
@@ -136,6 +147,35 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
                   </FormControl>
                    <FormDescription>
                     Wprowadź kolory oddzielone przecinkami.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="imageUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>URL Obrazka</FormLabel>
+                  <FormControl>
+                    <Input placeholder="https://..." {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="imageHint"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Podpowiedź do obrazka (AI)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Np. teddy bear" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    Podaj 1-2 słowa po angielsku opisujące co jest na obrazku.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

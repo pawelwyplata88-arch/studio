@@ -23,6 +23,8 @@ const formSchema = z.object({
   name: z.string().min(3, { message: "Nazwa musi mieć co najmniej 3 znaki." }),
   description: z.string().min(10, { message: "Opis musi mieć co najmniej 10 znaków." }),
   colors: z.string().min(3, { message: "Podaj co najmniej jeden kolor." }),
+  imageUrl: z.string().url({ message: "Podaj prawidłowy adres URL obrazka." }).optional().or(z.literal('')),
+  imageHint: z.string().optional(),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -36,6 +38,8 @@ export default function AddItemForm() {
       name: "",
       description: "",
       colors: "",
+      imageUrl: "",
+      imageHint: "",
     },
   });
 
@@ -44,6 +48,12 @@ export default function AddItemForm() {
     formData.append('name', data.name);
     formData.append('description', data.description);
     formData.append('colors', data.colors);
+    if (data.imageUrl) {
+        formData.append('imageUrl', data.imageUrl);
+    }
+    if (data.imageHint) {
+        formData.append('imageHint', data.imageHint);
+    }
 
     const result = await addItem(formData);
 
@@ -103,6 +113,38 @@ export default function AddItemForm() {
               </FormControl>
               <FormDescription>
                 Wprowadź kolory oddzielone przecinkami.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="imageUrl"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>URL Obrazka</FormLabel>
+              <FormControl>
+                <Input placeholder="https://..." {...field} />
+              </FormControl>
+              <FormDescription>
+                Wklej adres URL do obrazka. Jeśli zostawisz puste, zostanie użyty obraz tymczasowy.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="imageHint"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Podpowiedź do obrazka (AI)</FormLabel>
+              <FormControl>
+                <Input placeholder="Np. teddy bear" {...field} />
+              </FormControl>
+              <FormDescription>
+                Podaj 1-2 słowa po angielsku opisujące co jest na obrazku.
               </FormDescription>
               <FormMessage />
             </FormItem>

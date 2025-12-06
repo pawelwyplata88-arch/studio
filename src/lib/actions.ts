@@ -52,6 +52,8 @@ export async function addItem(formData: FormData): Promise<{ success: boolean; m
     const name = formData.get('name') as string;
     const description = formData.get('description') as string;
     const colors = formData.get('colors') as string;
+    const imageUrl = formData.get('imageUrl') as string | null;
+    const imageHint = formData.get('imageHint') as string | null;
 
     if (!name || !description || !colors) {
         return { success: false, message: 'Wszystkie pola są wymagane.' };
@@ -62,8 +64,8 @@ export async function addItem(formData: FormData): Promise<{ success: boolean; m
         id: itemCounter.toString(),
         name,
         description,
-        imageUrl: `https://picsum.photos/seed/${itemCounter}/600/400`,
-        imageHint: 'custom item',
+        imageUrl: imageUrl || `https://picsum.photos/seed/${itemCounter}/600/400`,
+        imageHint: imageHint || 'custom item',
         colors: colors.split(',').map(c => c.trim()).filter(Boolean),
     };
 
@@ -77,8 +79,10 @@ export async function editItem(formData: FormData): Promise<{ success: boolean; 
     const name = formData.get('name') as string;
     const description = formData.get('description') as string;
     const colors = formData.get('colors') as string;
+    const imageUrl = formData.get('imageUrl') as string;
+    const imageHint = formData.get('imageHint') as string | null;
 
-    if (!id || !name || !description || !colors) {
+    if (!id || !name || !description || !colors || !imageUrl) {
         return { success: false, message: 'Wszystkie pola są wymagane.' };
     }
     
@@ -93,6 +97,8 @@ export async function editItem(formData: FormData): Promise<{ success: boolean; 
         name,
         description,
         colors: colors.split(',').map(c => c.trim()).filter(Boolean),
+        imageUrl,
+        imageHint: imageHint || items[itemIndex].imageHint,
     };
 
     // Update item name in existing reservations
