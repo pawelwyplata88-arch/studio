@@ -72,6 +72,53 @@ export async function addItem(formData: FormData): Promise<{ success: boolean; m
     return { success: true, message: 'Przedmiot został dodany.' };
 }
 
+export async function editItem(formData: FormData): Promise<{ success: boolean; message: string }> {
+    const id = formData.get('id') as string;
+    const name = formData.get('name') as string;
+    const description = formData.get('description') as string;
+    const colors = formData.get('colors') as string;
+
+    if (!id || !name || !description || !colors) {
+        return { success: false, message: 'Wszystkie pola są wymagane.' };
+    }
+    
+    const itemIndex = items.findIndex(i => i.id === id);
+
+    if (itemIndex === -1) {
+        return { success: false, message: 'Nie znaleziono przedmiotu do edycji.' };
+    }
+
+    items[itemIndex] = {
+        ...items[itemIndex],
+        name,
+        description,
+        colors: colors.split(',').map(c => c.trim()).filter(Boolean),
+    };
+
+    // Update item name in existing reservations
+    reservations = reservations.map(r => 
+        r.itemId === id ? { ...r, itemName: name } : r
+    );
+
+    revalidatePath('/dashboard');
+    return { success: true, message: 'Przedmiot został zaktualizowany.' };
+}
+
+
+export async function deleteItem(id: string): Promise<{ success: boolean, message: string }> {
+    const initialLength = items.length;
+    items = items.filter(i => i.id !== id);
+    
+    if (items.length === initialLength) {
+        return { success: false, message: "Nie znaleziono przedmiotu do usunięcia." };
+    }
+    
+    // Also delete reservations associated with this item
+    reservations = reservations.filter(r => r.itemId !== id);
+
+    revalidatePath('/dashboard');
+    return { success: true, message: "Przedmiot i powiązane z nim rezerwacje zostały usunięte." };
+}
 
 export async function addReservation(formData: {
   userName: string;

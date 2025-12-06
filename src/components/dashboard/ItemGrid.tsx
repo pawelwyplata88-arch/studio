@@ -4,13 +4,37 @@ import { useState } from 'react';
 import type { Item } from '@/lib/types';
 import ItemCard from './ItemCard';
 import ReservationModal from './ReservationModal';
+import EditItemModal from './EditItemModal'; // Import the new modal
+import { deleteItem } from '@/lib/actions';
+import { useToast } from '@/hooks/use-toast';
 
 interface ItemGridProps {
   items: Item[];
+  isAdmin: boolean;
+  onDataChange: () => void;
 }
 
-export default function ItemGrid({ items }: ItemGridProps) {
-  const [selectedItem, setSelectedItem] = useState<Item | null>(null);
+export default function ItemGrid({ items, isAdmin, onDataChange }: ItemGridProps) {
+  const [selectedItemForReservation, setSelectedItemForReservation] = useState<Item | null>(null);
+  const [selectedItemForEdit, setSelectedItemForEdit] = useState<Item | null>(null);
+  const { toast } = useToast();
+
+  const handleDelete = async (itemId: string) => {
+    const result = await deleteItem(itemId);
+    if (result.success) {
+      toast({
+        title: "Sukces!",
+        description: result.message,
+      });
+      onDataChange(); // Refresh data on parent component
+    } else {
+      toast({
+        title: "Błąd",
+        description: result.message,
+        variant: "destructive",
+      });
+    }
+  };
 
   if (items.length === 0) {
     return (
@@ -28,16 +52,31 @@ export default function ItemGrid({ items }: ItemGridProps) {
           <ItemCard
             key={item.id}
             item={item}
-            onReserveClick={() => setSelectedItem(item)}
+            isAdmin={isAdmin}
+            onReserveClick={() => setSelectedItemForReservation(item)}
+            onEditClick={() => setSelectedItemForEdit(item)}
+            onDeleteConfirm={() => handleDelete(item.id)}
           />
         ))}
       </div>
 
-      {selectedItem && (
+      {selectedItemForReservation && (
         <ReservationModal
-          item={selectedItem}
-          isOpen={!!selectedItem}
-          onClose={() => setSelectedItem(null)}
+          item={selectedItemForReservation}
+          isOpen={!!selectedItemForReservation}
+          onClose={() => setSelectedItemForReservation(null)}
+        />
+      )}
+
+      {selectedItemForEdit && (
+        <EditItemModal
+          item={selectedItemForEdit}
+          isOpen={!!selectedItemForEdit}
+          onClose={() => setSelectedItemForEdit(null)}
+          onItemUpdated={() => {
+            setSelectedItemForEdit(null);
+            onDataChange();
+          }}
         />
       )}
     </>

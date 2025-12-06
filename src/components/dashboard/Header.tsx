@@ -10,9 +10,10 @@ const Header = () => {
     const handleLogout = () => {
         try {
             localStorage.removeItem('wyplatanki_auth');
+            localStorage.removeItem('wyplatanki_admin_auth');
             router.push('/');
         } catch(e) {
-            console.error("Could not log out.");
+            console.error("Could not log out.", e);
         }
     };
 
