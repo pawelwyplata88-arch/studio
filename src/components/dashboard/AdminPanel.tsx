@@ -7,9 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 
 interface AdminPanelProps {
   reservations: Reservation[];
+  ownerId: string;
+  onDataChange: () => void;
 }
 
-export default function AdminPanel({ reservations }: AdminPanelProps) {
+export default function AdminPanel({ reservations, ownerId, onDataChange }: AdminPanelProps) {
   return (
     <Card className="bg-card/50">
       <CardHeader>
@@ -29,10 +31,10 @@ export default function AdminPanel({ reservations }: AdminPanelProps) {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="reservations">
-            <ReservationsList reservations={reservations} />
+            <ReservationsList reservations={reservations} onDataChange={onDataChange} />
           </TabsContent>
           <TabsContent value="add-item">
-            <AddItemForm />
+            <AddItemForm ownerId={ownerId} onFormSubmit={onDataChange}/>
           </TabsContent>
         </Tabs>
       </CardContent>

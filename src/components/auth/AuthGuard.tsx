@@ -1,31 +1,14 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
+  const { user, isUserLoading, userError } = useUser();
   const router = useRouter();
-  const [isAuthorized, setIsAuthorized] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    // This effect runs only on the client
-    try {
-        const authorized = localStorage.getItem('wyplatanki_auth') === 'true';
-        if (!authorized) {
-            router.replace('/');
-        } else {
-            setIsAuthorized(true);
-        }
-    } catch (e) {
-        router.replace('/');
-    } finally {
-        setIsLoading(false);
-    }
-  }, [router]);
-
-  if (isLoading) {
+  if (isUserLoading) {
     return (
       <div className="flex min-h-screen w-full flex-col p-8">
         <Skeleton className="h-16 w-full mb-8" />
@@ -40,9 +23,10 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  
-  if (!isAuthorized) {
-    return null; // The redirect is happening, so we render nothing.
+
+  if (!user || userError) {
+    router.replace('/');
+    return null; // Render nothing while redirecting
   }
 
   return <>{children}</>;

@@ -29,7 +29,12 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
-export default function AddItemForm() {
+interface AddItemFormProps {
+    ownerId: string;
+    onFormSubmit: () => void;
+}
+
+export default function AddItemForm({ ownerId, onFormSubmit }: AddItemFormProps) {
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm<FormData>({
@@ -43,21 +48,43 @@ export default function AddItemForm() {
     },
   });
 
+  const sendData = async (formData: globalThis.FormData) => {
+      const result = await addItem(formData);
+
+      if (result.success) {
+        toast({
+            title: "Sukces!",
+            description: result.message,
+        });
+        form.reset();
+        if(formRef.current) formRef.current.reset();
+        onFormSubmit(); // Callback to refresh data in parent
+    } else {
+        toast({
+            title: "Błąd",
+            description: result.message,
+            variant: "destructive",
+        });
+    }
+  }
+
   const onSubmit: SubmitHandler<FormData> = async (data) => {
     const formData = new FormData();
     formData.append('name', data.name);
     formData.append('description', data.description);
     formData.append('colors', data.colors);
+    formData.append('ownerId', ownerId); // Add ownerId
     
+    if (data.imageHint) {
+        formData.append('imageHint', data.imageHint);
+    }
+
     if (data.imageFile && data.imageFile.length > 0) {
         const file = data.imageFile[0];
         const reader = new FileReader();
         reader.onloadend = async () => {
             const base64String = reader.result as string;
             formData.append('imageUrl', base64String);
-            if (data.imageHint) {
-                formData.append('imageHint', data.imageHint);
-            }
             await sendData(formData);
         };
         reader.readAsDataURL(file);
@@ -66,24 +93,6 @@ export default function AddItemForm() {
     }
   };
 
-  const sendData = async (formData: FormData) => {
-      const result = await addItem(formData);
-
-      if (result.success) {
-      toast({
-        title: "Sukces!",
-        description: result.message,
-      });
-      form.reset();
-      formRef.current?.reset();
-    } else {
-      toast({
-        title: "Błąd",
-        description: result.message,
-        variant: "destructive",
-      });
-    }
-  }
 
   const fileRef = form.register("imageFile");
 

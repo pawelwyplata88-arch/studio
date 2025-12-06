@@ -31,11 +31,13 @@ import {
 import type { Item } from '@/lib/types';
 import { addReservation } from '@/lib/actions';
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/firebase";
 
 interface ReservationModalProps {
   item: Item;
   isOpen: boolean;
   onClose: () => void;
+  onReservationSuccess: () => void;
 }
 
 const formSchema = z.object({
@@ -45,8 +47,10 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
-export default function ReservationModal({ item, isOpen, onClose }: ReservationModalProps) {
+export default function ReservationModal({ item, isOpen, onClose, onReservationSuccess }: ReservationModalProps) {
   const { toast } = useToast();
+  const { user } = useUser();
+  
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -55,12 +59,27 @@ export default function ReservationModal({ item, isOpen, onClose }: ReservationM
   });
 
   const onSubmit: SubmitHandler<FormData> = async (data) => {
-    const result = await addReservation({ ...data, itemId: item.id });
+    if (!user) {
+        toast({
+            title: "Błąd",
+            description: "Musisz być zalogowany, aby dokonać rezerwacji.",
+            variant: "destructive",
+        });
+        return;
+    }
+
+    const result = await addReservation({ 
+        ...data, 
+        itemId: item.id,
+        creatorId: user.uid, // Pass the user's UID
+    });
+
     if (result.success) {
       toast({
         title: "Dziękujemy!",
         description: `Twoja rezerwacja na ${item.name} została złożona.`,
       });
+      onReservationSuccess();
       onClose();
     } else {
       toast({

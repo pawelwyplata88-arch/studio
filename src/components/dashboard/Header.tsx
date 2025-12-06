@@ -3,13 +3,16 @@
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { LogOut } from 'lucide-react';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
 const Header = () => {
     const router = useRouter();
+    const auth = useAuth();
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         try {
-            localStorage.removeItem('wyplatanki_auth');
+            await signOut(auth);
             localStorage.removeItem('wyplatanki_admin_auth');
             router.push('/');
         } catch(e) {

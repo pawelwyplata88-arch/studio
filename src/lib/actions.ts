@@ -1,161 +1,223 @@
-"use server";
+'use server';
 
 import { revalidatePath } from 'next/cache';
 import type { Item, Reservation } from '@/lib/types';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import {
+  collection,
+  doc,
+  addDoc,
+  getDocs,
+  getDoc,
+  updateDoc,
+  deleteDoc,
+  writeBatch,
+  query,
+  where,
+  Timestamp,
+  orderBy,
+} from 'firebase/firestore';
+import { getFirebase } from '@/firebase/server';
 
-let items: Item[] = [
-    {
-        id: '1',
-        name: 'Pluszowy Miś',
-        description: 'Ręcznie robiony, mięciutki miś pluszowy. Idealny na prezent.',
-        imageUrl: PlaceHolderImages.find(p => p.id === 'plush-bear')?.imageUrl || "https://picsum.photos/seed/bear/600/400",
-        imageHint: PlaceHolderImages.find(p => p.id === 'plush-bear')?.imageHint || 'teddy bear',
-        colors: ['Brązowy', 'Beżowy', 'Szary'],
-    },
-    {
-        id: '2',
-        name: 'Ciepły Kocyk',
-        description: 'Miękki i ciepły kocyk, idealny na chłodne wieczory. Dostępny w różnych kolorach.',
-        imageUrl: PlaceHolderImages.find(p => p.id === 'cozy-blanket')?.imageUrl || "https://picsum.photos/seed/blanket/600/400",
-        imageHint: PlaceHolderImages.find(p => p.id === 'cozy-blanket')?.imageHint || 'cozy blanket',
-        colors: ['Kremowy', 'Błękitny', 'Różowy', 'Miętowy'],
-    },
-    {
-        id: '3',
-        name: 'Poduszka Ozdobna',
-        description: 'Szydełkowa poduszka, która doda uroku każdemu wnętrzu.',
-        imageUrl: PlaceHolderImages.find(p => p.id === 'crochet-pillow')?.imageUrl || "https://picsum.photos/seed/pillow/600/400",
-        imageHint: PlaceHolderImages.find(p => p.id === 'crochet-pillow')?.imageHint || 'crochet pillow',
-        colors: ['Musztardowy', 'Butelkowa Zieleń', 'Pudrowy Róż'],
-    },
-];
-
-let reservations: Reservation[] = [];
-let reservationCounter = 0;
-let itemCounter = items.length;
-
+// This function is a placeholder for server-side Firestore instance
+// In a real app, you'd initialize this securely.
+async function getDb() {
+  const { firestore } = await getFirebase();
+  return firestore;
+}
 
 export async function getItems(): Promise<Item[]> {
-    // a small delay to simulate network latency
-    await new Promise(resolve => setTimeout(resolve, 500));
-    return JSON.parse(JSON.stringify(items));
+  const db = await getDb();
+  const itemsCol = collection(db, 'items');
+  const q = query(itemsCol, orderBy('createdAt', 'desc'));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((doc) => {
+    const data = doc.data();
+    return {
+      id: doc.id,
+      name: data.name,
+      description: data.description,
+      imageUrl: data.imageUrl,
+      imageHint: data.imageHint,
+      colors: data.colors,
+      ownerId: data.ownerId,
+    };
+  });
 }
 
 export async function getReservations(): Promise<Reservation[]> {
-    // a small delay to simulate network latency
-    await new Promise(resolve => setTimeout(resolve, 500));
-    return JSON.parse(JSON.stringify(reservations.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())));
+  const db = await getDb();
+  const reservationsCol = collection(db, 'reservations');
+  const q = query(reservationsCol, orderBy('createdAt', 'desc'));
+  const snapshot = await getDocs(q);
+
+  // Since reservation docs don't store itemName, we might need to fetch it.
+  // For simplicity, we'll return as is, but in a real app, you'd join this data.
+  // The UI currently depends on itemName, so let's fetch it.
+  const reservations = await Promise.all(snapshot.docs.map(async (doc) => {
+    const data = doc.data();
+    let itemName = data.itemName; // Keep if already denormalized
+
+    // If itemName is not on the reservation, fetch it from the item.
+    if (!itemName) {
+        try {
+            const itemDoc = await getDoc(doc(db, 'items', data.itemId));
+            if (itemDoc.exists()) {
+                itemName = itemDoc.data().name;
+            } else {
+                itemName = "Usunięty przedmiot";
+            }
+        } catch (e) {
+            itemName = "Błąd pobierania nazwy";
+        }
+    }
+
+    return {
+      id: doc.id,
+      itemId: data.itemId,
+      itemName: itemName,
+      userName: data.userName,
+      selectedColor: data.selectedColor,
+      createdAt: (data.createdAt as Timestamp).toDate(),
+      creatorId: data.creatorId,
+    };
+  }));
+
+  return reservations;
 }
 
 export async function addItem(formData: FormData): Promise<{ success: boolean; message: string }> {
+  try {
+    const db = await getDb();
     const name = formData.get('name') as string;
     const description = formData.get('description') as string;
     const colors = formData.get('colors') as string;
     const imageUrl = formData.get('imageUrl') as string | null;
     const imageHint = formData.get('imageHint') as string | null;
+    const ownerId = formData.get('ownerId') as string | null;
 
-    if (!name || !description || !colors) {
-        return { success: false, message: 'Wszystkie pola są wymagane.' };
+    if (!name || !description || !colors || !ownerId) {
+      return { success: false, message: 'Wszystkie pola oraz ID właściciela są wymagane.' };
     }
-    
-    itemCounter += 1;
-    const newItem: Item = {
-        id: itemCounter.toString(),
-        name,
-        description,
-        imageUrl: imageUrl || `https://picsum.photos/seed/${itemCounter}/600/400`,
-        imageHint: imageHint || 'custom item',
-        colors: colors.split(',').map(c => c.trim()).filter(Boolean),
+
+    const newItem = {
+      name,
+      description,
+      imageUrl: imageUrl || `https://picsum.photos/seed/${Math.random()}/600/400`,
+      imageHint: imageHint || 'custom item',
+      colors: colors.split(',').map((c) => c.trim()).filter(Boolean),
+      ownerId,
+      createdAt: Timestamp.now(),
     };
 
-    items.unshift(newItem);
+    await addDoc(collection(db, 'items'), newItem);
     revalidatePath('/dashboard');
     return { success: true, message: 'Przedmiot został dodany.' };
+  } catch (error: any) {
+    return { success: false, message: `Błąd dodawania przedmiotu: ${error.message}` };
+  }
 }
 
 export async function editItem(formData: FormData): Promise<{ success: boolean; message: string }> {
-    const id = formData.get('id') as string;
-    const name = formData.get('name') as string;
-    const description = formData.get('description') as string;
-    const colors = formData.get('colors') as string;
-    const imageUrl = formData.get('imageUrl') as string;
-    const imageHint = formData.get('imageHint') as string | null;
+    try {
+        const db = await getDb();
+        const id = formData.get('id') as string;
+        const name = formData.get('name') as string;
+        const description = formData.get('description') as string;
+        const colors = formData.get('colors') as string;
+        const imageUrl = formData.get('imageUrl') as string;
+        const imageHint = formData.get('imageHint') as string | null;
+        
+        if (!id || !name || !description || !colors || !imageUrl) {
+            return { success: false, message: 'Wszystkie pola są wymagane.' };
+        }
+        
+        const itemRef = doc(db, 'items', id);
+        
+        await updateDoc(itemRef, {
+            name,
+            description,
+            colors: colors.split(',').map(c => c.trim()).filter(Boolean),
+            imageUrl,
+            imageHint: imageHint || '',
+        });
 
-    if (!id || !name || !description || !colors || !imageUrl) {
-        return { success: false, message: 'Wszystkie pola są wymagane.' };
+        revalidatePath('/dashboard');
+        return { success: true, message: 'Przedmiot został zaktualizowany.' };
+    } catch (error: any) {
+        return { success: false, message: `Błąd edycji przedmiotu: ${error.message}` };
     }
-    
-    const itemIndex = items.findIndex(i => i.id === id);
-
-    if (itemIndex === -1) {
-        return { success: false, message: 'Nie znaleziono przedmiotu do edycji.' };
-    }
-
-    items[itemIndex] = {
-        ...items[itemIndex],
-        name,
-        description,
-        colors: colors.split(',').map(c => c.trim()).filter(Boolean),
-        imageUrl,
-        imageHint: imageHint || items[itemIndex].imageHint,
-    };
-
-    // Update item name in existing reservations
-    reservations = reservations.map(r => 
-        r.itemId === id ? { ...r, itemName: name } : r
-    );
-
-    revalidatePath('/dashboard');
-    return { success: true, message: 'Przedmiot został zaktualizowany.' };
 }
 
 
 export async function deleteItem(id: string): Promise<{ success: boolean, message: string }> {
-    const initialLength = items.length;
-    items = items.filter(i => i.id !== id);
-    
-    if (items.length === initialLength) {
-        return { success: false, message: "Nie znaleziono przedmiotu do usunięcia." };
-    }
-    
-    // Also delete reservations associated with this item
-    reservations = reservations.filter(r => r.itemId !== id);
+    try {
+        const db = await getDb();
+        const itemRef = doc(db, 'items', id);
 
-    revalidatePath('/dashboard');
-    return { success: true, message: "Przedmiot i powiązane z nim rezerwacje zostały usunięte." };
+        // Batch delete reservations for the item
+        const reservationsQuery = query(collection(db, 'reservations'), where('itemId', '==', id));
+        const reservationsSnapshot = await getDocs(reservationsQuery);
+        
+        const batch = writeBatch(db);
+        reservationsSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+        
+        // Delete the item itself
+        batch.delete(itemRef);
+        
+        await batch.commit();
+
+        revalidatePath('/dashboard');
+        return { success: true, message: "Przedmiot i powiązane z nim rezerwacje zostały usunięte." };
+    } catch (error: any) {
+        return { success: false, message: `Błąd usuwania przedmiotu: ${error.message}` };
+    }
 }
 
 export async function addReservation(formData: {
   userName: string;
   selectedColor: string;
   itemId: string;
+  creatorId: string;
 }): Promise<{ success: boolean, message: string }> {
-  const { userName, selectedColor, itemId } = formData;
-  
-  const item = items.find(i => i.id === itemId);
+  try {
+    const db = await getDb();
+    const { userName, selectedColor, itemId, creatorId } = formData;
+    
+    const itemRef = doc(db, 'items', itemId);
+    const itemSnap = await getDoc(itemRef);
 
-  if (!item) {
-    return { success: false, message: "Nie znaleziono przedmiotu." };
+    if (!itemSnap.exists()) {
+        return { success: false, message: "Nie znaleziono przedmiotu." };
+    }
+
+    const newReservation = {
+      itemId,
+      itemName: itemSnap.data().name,
+      userName,
+      selectedColor,
+      creatorId,
+      createdAt: Timestamp.now(),
+    };
+
+    await addDoc(collection(db, 'reservations'), newReservation);
+    revalidatePath('/dashboard');
+    return { success: true, message: "Rezerwacja została złożona!" };
+  } catch(error: any) {
+    return { success: false, message: `Błąd rezerwacji: ${error.message}` };
   }
-  
-  reservationCounter += 1;
-  const newReservation: Reservation = {
-    id: reservationCounter.toString(),
-    itemId,
-    itemName: item.name,
-    userName,
-    selectedColor,
-    createdAt: new Date(),
-  };
-
-  reservations.unshift(newReservation);
-  revalidatePath('/dashboard');
-  return { success: true, message: "Rezerwacja została złożona!" };
 }
 
 export async function deleteReservation(id: string): Promise<{ success: boolean, message: string }> {
-  reservations = reservations.filter(r => r.id !== id);
-  revalidatePath('/dashboard');
-  return { success: true, message: "Rezerwacja usunięta." };
+    try {
+        const db = await getDb();
+        const resRef = doc(db, 'reservations', id);
+        await deleteDoc(resRef);
+        
+        revalidatePath('/dashboard');
+        return { success: true, message: "Rezerwacja usunięta." };
+    } catch (error: any) {
+        return { success: false, message: `Błąd usuwania rezerwacji: ${error.message}` };
+    }
 }

@@ -1,106 +1,35 @@
-/**
- * This ruleset enforces a security model where data is publicly readable, but modifications are strictly controlled by ownership.
- * It is designed for the "Wyplatanki" application, allowing anyone to browse items and their reservations, while ensuring only authenticated
- * users can create content, and only the original creator of that content can modify or delete it.
- *
- * Core Philosophy:
- * The security model is "Public Read with Owner-Only Writes". This allows for a flexible user experience where all catalog items and
- * existing reservations are visible, which is common for reservation systems. Write operations (create, update, delete), however,
- * require user authentication and are restricted to the document's designated owner.
- *
- * Data Structure:
- * - /items/{itemId}: A top-level collection for all reservable items.
- * - /items/{itemId}/reservations/{reservationId}: A subcollection under each item to store its specific reservations.
- *
- * Key Security Decisions:
- * - Public Read Access: All items and reservations are publicly readable (`get`, `list`) to allow browsing without signing in.
- * - Ownership-Based Writes: All write operations are gated by an ownership field (`ownerId` for items, `creatorId` for reservations). A user must be authenticated, and their UID must match the ownership field on the document they are trying to modify.
- * - Flexible Schema (Prototyping): These rules do not validate the shape or data types of documents beyond what is necessary for authorization. This allows for rapid development and schema changes. Fields like `name`, `description`, `selectedColor`, etc., are not validated.
- *
- * Denormalization for Authorization:
- * To ensure fast and secure rules, this design relies on denormalizing ownership information directly onto the documents being secured.
- * - The `/items/{itemId}` documents MUST contain an `ownerId` field storing the UID of the user who created it.
- * - The `/items/{itemId}/reservations/{reservationId}` documents MUST contain a `creatorId` field for the user who made the reservation, and an `itemId` field that matches the parent document's ID to maintain relational integrity.
- * These fields are essential for the security model to function correctly.
- */
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ------------------------------------------------------------------------
-    // Helper Functions
-    // ------------------------------------------------------------------------
-
-    /**
-     * Returns true if the user is signed in.
-     */
+    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /**
-     * Returns true if the requesting user's UID matches the provided userId.
-     * This is the core function for checking document ownership.
-     * @param userId The UID of the document's owner.
-     */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-
-    /**
-     * Returns true if the document exists and the requesting user is the owner.
-     * Used for safe update and delete operations.
-     * @param userId The UID of the document's owner.
-     */
-    function isExistingOwner(userId) {
-      return resource != null && isOwner(userId);
-    }
-
-    // ------------------------------------------------------------------------
-    // Collection: items
-    // ------------------------------------------------------------------------
-
-    /**
-     * @description Items are publicly readable by anyone. Writes are restricted to the item's owner.
-     * @path /items/{itemId}
-     * @allow (get) Anyone, authenticated or not, retrieving a specific item.
-     * @allow (create) An authenticated user creating a new item and setting the `ownerId` to their own UID.
-     * @deny (update) A user trying to modify an item they do not own.
-     * @principle Implements a "Public Read with Owner-Only Writes" model.
-     */
+    
+    // /items/{itemId}
+    // Anyone can read items.
+    // Only the owner who created the item can write (create, update, delete).
     match /items/{itemId} {
-      allow get, list: if true;
-
-      // CRITICAL: The 'Item' entity is missing an `ownerId` field in the provided schema.
-      // The following rules are written assuming you will add an `ownerId` field (string) to each Item document,
-      // storing the UID of the user who created it.
-      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid; // TODO: Add `ownerId` to your Item documents for this rule to work.
-      allow update: if isExistingOwner(resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId; // Enforces immutability of ownerId
-      allow delete: if isExistingOwner(resource.data.ownerId);
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
     }
 
-    // ------------------------------------------------------------------------
-    // Subcollection: reservations
-    // ------------------------------------------------------------------------
-
-    /**
-     * @description Reservations are publicly readable. Creation is allowed by any authenticated user.
-     *              Modification and deletion are restricted to the user who created the reservation.
-     * @path /items/{itemId}/reservations/{reservationId}
-     * @allow (get) Anyone, authenticated or not, viewing a reservation.
-     * @allow (create) An authenticated user creating a new reservation, setting `creatorId` to their own UID, and correctly linking the `itemId`.
-     * @deny (delete) A user trying to cancel a reservation made by someone else.
-     * @principle Enforces document ownership for writes and validates relational integrity with the parent item.
-     */
-    match /items/{itemId}/reservations/{reservationId} {
-      allow get, list: if true;
-
-      // CRITICAL: The 'Reservation' entity uses `reservedBy` (a string name) instead of a `creatorId` (a user UID).
-      // The following rules are written assuming you will add a `creatorId` field to each Reservation document,
-      // storing the UID of the user who made the reservation.
-      allow create: if isSignedIn() && request.resource.data.creatorId == request.auth.uid && request.resource.data.itemId == itemId; // TODO: Add `creatorId` to your Reservation documents.
-      allow update: if isExistingOwner(resource.data.creatorId) && request.resource.data.creatorId == resource.data.creatorId && request.resource.data.itemId == resource.data.itemId; // Enforces immutability of creatorId and itemId
-      allow delete: if isExistingOwner(resource.data.creatorId);
+    // /reservations/{reservationId}
+    // Anyone can read reservations.
+    // Authenticated users can create reservations.
+    // Only the user who created the reservation can update or delete it.
+    match /reservations/{reservationId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.creatorId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.creatorId == request.auth.uid;
     }
   }
 }

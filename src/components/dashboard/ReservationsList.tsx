@@ -27,9 +27,10 @@ import {
 
 interface ReservationsListProps {
   reservations: Reservation[];
+  onDataChange: () => void;
 }
 
-export default function ReservationsList({ reservations }: ReservationsListProps) {
+export default function ReservationsList({ reservations, onDataChange }: ReservationsListProps) {
     const { toast } = useToast();
 
     const handleDelete = async (id: string) => {
@@ -39,6 +40,7 @@ export default function ReservationsList({ reservations }: ReservationsListProps
                 title: "Usunięto",
                 description: "Rezerwacja została pomyślnie usunięta.",
             })
+            onDataChange();
         } else {
              toast({
                 title: "Błąd",

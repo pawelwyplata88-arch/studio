@@ -4,9 +4,10 @@ import { useState } from 'react';
 import type { Item } from '@/lib/types';
 import ItemCard from './ItemCard';
 import ReservationModal from './ReservationModal';
-import EditItemModal from './EditItemModal'; // Import the new modal
+import EditItemModal from './EditItemModal'; 
 import { deleteItem } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
+import { useUser } from '@/firebase';
 
 interface ItemGridProps {
   items: Item[];
@@ -18,9 +19,23 @@ export default function ItemGrid({ items, isAdmin, onDataChange }: ItemGridProps
   const [selectedItemForReservation, setSelectedItemForReservation] = useState<Item | null>(null);
   const [selectedItemForEdit, setSelectedItemForEdit] = useState<Item | null>(null);
   const { toast } = useToast();
+  const { user } = useUser();
 
-  const handleDelete = async (itemId: string) => {
-    const result = await deleteItem(itemId);
+  const handleDelete = async (item: Item) => {
+    // Security check: Only allow admin to delete
+    if (!isAdmin || !user) {
+        toast({ title: "Błąd", description: "Brak uprawnień.", variant: "destructive" });
+        return;
+    }
+
+    // Optional: Front-end check to see if item belongs to the admin.
+    // The definitive check should be in security rules.
+    if (item.ownerId !== user.uid) {
+        toast({ title: "Błąd", description: "Nie jesteś właścicielem tego przedmiotu.", variant: "destructive" });
+        return;
+    }
+
+    const result = await deleteItem(item.id);
     if (result.success) {
       toast({
         title: "Sukces!",
@@ -36,11 +51,20 @@ export default function ItemGrid({ items, isAdmin, onDataChange }: ItemGridProps
     }
   };
 
+  const handleEditClick = (item: Item) => {
+    if (isAdmin && user && item.ownerId === user.uid) {
+      setSelectedItemForEdit(item);
+    } else {
+      toast({ title: "Brak uprawnień", description: "Nie możesz edytować tego przedmiotu.", variant: "destructive"});
+    }
+  }
+
+
   if (items.length === 0) {
     return (
       <div className="text-center text-muted-foreground py-16">
         <p className="text-lg">Aktualnie brak przedmiotów do rezerwacji.</p>
-        <p>Admin musi coś dodać!</p>
+        {isAdmin && <p>Adminie, dodaj coś do bazy!</p>}
       </div>
     );
   }
@@ -52,10 +76,10 @@ export default function ItemGrid({ items, isAdmin, onDataChange }: ItemGridProps
           <ItemCard
             key={item.id}
             item={item}
-            isAdmin={isAdmin}
+            isAdmin={isAdmin && user?.uid === item.ownerId}
             onReserveClick={() => setSelectedItemForReservation(item)}
-            onEditClick={() => setSelectedItemForEdit(item)}
-            onDeleteConfirm={() => handleDelete(item.id)}
+            onEditClick={() => handleEditClick(item)}
+            onDeleteConfirm={() => handleDelete(item)}
           />
         ))}
       </div>
@@ -65,6 +89,7 @@ export default function ItemGrid({ items, isAdmin, onDataChange }: ItemGridProps
           item={selectedItemForReservation}
           isOpen={!!selectedItemForReservation}
           onClose={() => setSelectedItemForReservation(null)}
+          onReservationSuccess={onDataChange}
         />
       )}
 

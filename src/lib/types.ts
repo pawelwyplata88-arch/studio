@@ -5,6 +5,7 @@ export interface Item {
   imageUrl: string;
   imageHint: string;
   colors: string[];
+  ownerId?: string; // Added for Firestore security rules
 }
 
 export interface Reservation {
@@ -14,4 +15,5 @@ export interface Reservation {
   userName: string;
   selectedColor: string;
   createdAt: Date;
+  creatorId?: string; // Added for Firestore security rules
 }
