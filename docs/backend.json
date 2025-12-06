@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "Item": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Item",
+      "type": "object",
+      "description": "Represents an item that can be reserved, such as a plush toy or blanket.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Item entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the item (e.g., Plush Toy, Blanket)."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the item."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL of the image representing the item.",
+          "format": "uri"
+        },
+        "availableColors": {
+          "type": "array",
+          "description": "A list of available colors for the item.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "imageUrl",
+        "availableColors"
+      ]
+    },
+    "Reservation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Reservation",
+      "type": "object",
+      "description": "Represents a reservation made by a user for an item.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Reservation entity."
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Reference to the Item being reserved. (Relationship: Item 1:N Reservation)"
+        },
+        "reservedBy": {
+          "type": "string",
+          "description": "Name of the person who made the reservation."
+        },
+        "selectedColor": {
+          "type": "string",
+          "description": "The color chosen by the user for the reserved item."
+        },
+        "reservationDate": {
+          "type": "string",
+          "description": "The date and time the reservation was made.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "itemId",
+        "reservedBy",
+        "selectedColor",
+        "reservationDate"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/items/{itemId}",
+        "definition": {
+          "entityName": "Item",
+          "schema": {
+            "$ref": "#/backend/entities/Item"
+          },
+          "description": "Stores item information. The admin can create, read, update, and delete items.",
+          "params": [
+            {
+              "name": "itemId",
+              "description": "Unique identifier for the item."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/items/{itemId}/reservations/{reservationId}",
+        "definition": {
+          "entityName": "Reservation",
+          "schema": {
+            "$ref": "#/backend/entities/Reservation"
+          },
+          "description": "Stores reservation information for an item. Includes denormalized 'itemId', 'reservedBy', and 'selectedColor' for authorization independence.",
+          "params": [
+            {
+              "name": "itemId",
+              "description": "Unique identifier for the item."
+            },
+            {
+              "name": "reservationId",
+              "description": "Unique identifier for the reservation."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the 'Wyplatanki' application, focusing on item reservations. It prioritizes security, scalability, and ease of debugging, adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules Are Not Filters).\n\n**Authorization Independence:** Authorization is achieved by leveraging path-based ownership for user-specific data and a membership model for collaborative data. Specifically, the `reservations` subcollection under each `item` denormalizes relevant item attributes to ensure rules can be evaluated without needing to read parent documents. This eliminates hierarchical authorization dependencies (`get()`), enabling atomic operations and simplified debugging.\n\n**Structural Segregation:** The structure segregates data based on access requirements. All reservations for an item are stored within that item's document, ensuring consistent security posture across the collection. The password, while not stored in Firestore, is handled outside the scope of this Firestore data structure design.\n\n**Access Modeling:** The design employs path-based ownership and collaborative models:\n\n*   `/items/{itemId}`: Items are accessible by the admin for creation, modification, and deletion.\n*   `/items/{itemId}/reservations/{reservationId}`: Reservations are created within the context of an item. Each reservation stores denormalized information, such as `itemId`, `reservedBy` and `selectedColor`.\n\n**QAPs (Rules are not filters):** This design allows for secure `list` operations. The security rules can efficiently filter based on the item owner (admin) and the reservation creator, ensuring that users can only access the data they are authorized to see. Segregation of admin and user operations into distinct paths further simplifies the implementation of QAPs.\n\n**Invariants:** The structure allows enforcing invariants for ownership, timestamps, and denormalized data. Security rules can ensure that the `itemId` within a `reservation` matches the `itemId` in the path, maintaining data consistency."
+  }
+}
