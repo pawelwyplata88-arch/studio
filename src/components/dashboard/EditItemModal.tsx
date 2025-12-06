@@ -39,7 +39,7 @@ const formSchema = z.object({
   name: z.string().min(3, { message: "Nazwa musi mieć co najmniej 3 znaki." }),
   description: z.string().min(10, { message: "Opis musi mieć co najmniej 10 znaków." }),
   colors: z.string().min(3, { message: "Podaj co najmniej jeden kolor." }),
-  imageUrl: z.string().url({ message: "Podaj prawidłowy adres URL obrazka." }),
+  imageFile: z.custom<FileList>().optional(),
   imageHint: z.string().optional(),
 });
 
@@ -53,7 +53,6 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
       name: item.name,
       description: item.description,
       colors: item.colors.join(', '),
-      imageUrl: item.imageUrl,
       imageHint: item.imageHint,
     },
   });
@@ -64,11 +63,11 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
             name: item.name,
             description: item.description,
             colors: item.colors.join(', '),
-            imageUrl: item.imageUrl,
             imageHint: item.imageHint,
+            imageFile: undefined,
         });
     }
-  }, [item, form]);
+  }, [item, form, isOpen]);
 
   const onSubmit: SubmitHandler<FormData> = async (data) => {
     const formData = new FormData();
@@ -76,18 +75,33 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
     formData.append('name', data.name);
     formData.append('description', data.description);
     formData.append('colors', data.colors);
-    formData.append('imageUrl', data.imageUrl);
     if (data.imageHint) {
         formData.append('imageHint', data.imageHint);
     }
+    
+    if (data.imageFile && data.imageFile.length > 0) {
+        const file = data.imageFile[0];
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+            const base64String = reader.result as string;
+            formData.append('imageUrl', base64String);
+            await sendData(formData);
+        };
+        reader.readAsDataURL(file);
+    } else {
+        // If no new file is selected, keep the existing image URL
+        formData.append('imageUrl', item.imageUrl);
+        await sendData(formData);
+    }
+  };
 
-
+  const sendData = async (formData: FormData) => {
     const result = await editItem(formData);
     
     if (result.success) {
       toast({
         title: "Sukces!",
-        description: `Przedmiot "${data.name}" został zaktualizowany.`,
+        description: `Przedmiot "${formData.get('name')}" został zaktualizowany.`,
       });
       onItemUpdated();
     } else {
@@ -98,6 +112,8 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
       });
     }
   };
+
+  const fileRef = form.register("imageFile");
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -152,15 +168,18 @@ export default function EditItemModal({ item, isOpen, onClose, onItemUpdated }: 
                 </FormItem>
               )}
             />
-            <FormField
+             <FormField
               control={form.control}
-              name="imageUrl"
+              name="imageFile"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>URL Obrazka</FormLabel>
+                  <FormLabel>Nowe zdjęcie produktu</FormLabel>
                   <FormControl>
-                    <Input placeholder="https://..." {...field} />
+                    <Input type="file" accept="image/*" {...fileRef} />
                   </FormControl>
+                  <FormDescription>
+                    Wybierz nowe zdjęcie, jeśli chcesz je zmienić.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

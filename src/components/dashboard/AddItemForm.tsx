@@ -23,7 +23,7 @@ const formSchema = z.object({
   name: z.string().min(3, { message: "Nazwa musi mieć co najmniej 3 znaki." }),
   description: z.string().min(10, { message: "Opis musi mieć co najmniej 10 znaków." }),
   colors: z.string().min(3, { message: "Podaj co najmniej jeden kolor." }),
-  imageUrl: z.string().url({ message: "Podaj prawidłowy adres URL obrazka." }).optional().or(z.literal('')),
+  imageFile: z.custom<FileList>().optional(),
   imageHint: z.string().optional(),
 });
 
@@ -38,7 +38,7 @@ export default function AddItemForm() {
       name: "",
       description: "",
       colors: "",
-      imageUrl: "",
+      imageFile: undefined,
       imageHint: "",
     },
   });
@@ -48,16 +48,28 @@ export default function AddItemForm() {
     formData.append('name', data.name);
     formData.append('description', data.description);
     formData.append('colors', data.colors);
-    if (data.imageUrl) {
-        formData.append('imageUrl', data.imageUrl);
+    
+    if (data.imageFile && data.imageFile.length > 0) {
+        const file = data.imageFile[0];
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+            const base64String = reader.result as string;
+            formData.append('imageUrl', base64String);
+            if (data.imageHint) {
+                formData.append('imageHint', data.imageHint);
+            }
+            await sendData(formData);
+        };
+        reader.readAsDataURL(file);
+    } else {
+        await sendData(formData);
     }
-    if (data.imageHint) {
-        formData.append('imageHint', data.imageHint);
-    }
+  };
 
-    const result = await addItem(formData);
+  const sendData = async (formData: FormData) => {
+      const result = await addItem(formData);
 
-    if (result.success) {
+      if (result.success) {
       toast({
         title: "Sukces!",
         description: result.message,
@@ -71,7 +83,9 @@ export default function AddItemForm() {
         variant: "destructive",
       });
     }
-  };
+  }
+
+  const fileRef = form.register("imageFile");
 
   return (
     <Form {...form}>
@@ -120,15 +134,15 @@ export default function AddItemForm() {
         />
         <FormField
           control={form.control}
-          name="imageUrl"
+          name="imageFile"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>URL Obrazka</FormLabel>
+              <FormLabel>Zdjęcie produktu</FormLabel>
               <FormControl>
-                <Input placeholder="https://..." {...field} />
+                <Input type="file" accept="image/*" {...fileRef} />
               </FormControl>
               <FormDescription>
-                Wklej adres URL do obrazka. Jeśli zostawisz puste, zostanie użyty obraz tymczasowy.
+                Wybierz zdjęcie z komputera. Jeśli zostawisz puste, zostanie użyty obraz tymczasowy.
               </FormDescription>
               <FormMessage />
             </FormItem>
