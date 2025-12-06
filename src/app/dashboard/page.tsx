@@ -6,21 +6,13 @@ import AdminPanel from '@/components/dashboard/AdminPanel';
 import ItemGrid from '@/components/dashboard/ItemGrid';
 import { Separator } from '@/components/ui/separator';
 import type { Item, Reservation } from '@/lib/types';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-
-const ADMIN_PASSWORD = '5BAdmin';
 
 export default function DashboardPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
 
   useEffect(() => {
     const checkAuthAndFetchData = async () => {
@@ -43,18 +35,9 @@ export default function DashboardPage() {
     };
 
     checkAuthAndFetchData();
-  }, []);
-  
-  const handleAdminLogin = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (password === ADMIN_PASSWORD) {
-      localStorage.setItem('wyplatanki_admin_auth', 'true');
-      setIsAdmin(true);
-      setError('');
-    } else {
-      setError('Nieprawidłowe hasło administratora.');
-    }
-  };
+    // No dependency array means this runs on every render, which is fine for this case
+    // as we want to re-check auth and data. If performance issues arise, we can optimize.
+  });
   
   const refreshData = async () => {
     setIsLoading(true);
@@ -89,31 +72,7 @@ export default function DashboardPage() {
 
   return (
     <div className="container mx-auto p-4 md:p-8 space-y-8">
-      {!isAdmin ? (
-         <div className="flex justify-center items-center py-16">
-            <Card className="w-full max-w-sm">
-                <CardHeader>
-                    <CardTitle>Dostęp dla administratora</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <form onSubmit={handleAdminLogin} className="space-y-4">
-                        <div className="space-y-2">
-                        <Label htmlFor="admin-password">Hasło Admina</Label>
-                        <Input
-                            id="admin-password"
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Wprowadź hasło"
-                        />
-                        </div>
-                        {error && <p className="text-sm text-destructive">{error}</p>}
-                        <Button type="submit" className="w-full">Zaloguj jako Admin</Button>
-                    </form>
-                </CardContent>
-            </Card>
-         </div>
-      ) : (
+      {isAdmin && (
         <AdminPanel reservations={reservations} />
       )}
       

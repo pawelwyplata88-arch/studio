@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from 'lucide-react';
 
 const CORRECT_PASSWORD = '5BWyplatanki';
+const ADMIN_PASSWORD = '5BAdmin';
 
 export default function LoginForm() {
   const [password, setPassword] = useState('');
@@ -19,15 +20,20 @@ export default function LoginForm() {
     e.preventDefault();
     setError('');
 
-    if (password === CORRECT_PASSWORD) {
-      try {
+    try {
+      if (password === ADMIN_PASSWORD) {
         localStorage.setItem('wyplatanki_auth', 'true');
+        localStorage.setItem('wyplatanki_admin_auth', 'true');
         router.push('/dashboard');
-      } catch (e) {
-        setError('Twoja przeglądarka nie wspiera zapisu lokalnego. Spróbuj użyć innej przeglądarki.');
+      } else if (password === CORRECT_PASSWORD) {
+        localStorage.setItem('wyplatanki_auth', 'true');
+        localStorage.setItem('wyplatanki_admin_auth', 'false'); // Ensure admin is logged out
+        router.push('/dashboard');
+      } else {
+        setError('Nieprawidłowe hasło. Spróbuj ponownie.');
       }
-    } else {
-      setError('Nieprawidłowe hasło. Spróbuj ponownie.');
+    } catch (e) {
+      setError('Twoja przeglądarka nie wspiera zapisu lokalnego. Spróbuj użyć innej przeglądarki.');
     }
   };
 
