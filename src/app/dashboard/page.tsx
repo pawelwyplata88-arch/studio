@@ -35,9 +35,8 @@ export default function DashboardPage() {
     };
 
     checkAuthAndFetchData();
-    // No dependency array means this runs on every render, which is fine for this case
-    // as we want to re-check auth and data. If performance issues arise, we can optimize.
-  });
+    // By adding an empty dependency array, this effect will only run once when the component mounts.
+  }, []);
   
   const refreshData = async () => {
     setIsLoading(true);
