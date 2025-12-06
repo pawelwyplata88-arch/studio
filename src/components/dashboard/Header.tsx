@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { LogOut, Gift } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 
 const Header = () => {
     const router = useRouter();
@@ -19,8 +19,7 @@ const Header = () => {
 
     return (
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-card/80 px-4 backdrop-blur-sm md:px-8">
-            <div className="flex items-center gap-2">
-                <Gift className="h-6 w-6 text-primary" />
+            <div className="flex items-center">
                 <h1 className="text-2xl font-headline font-bold">Wyplatanki</h1>
             </div>
             <Button variant="outline" onClick={handleLogout} className="transition-colors">
